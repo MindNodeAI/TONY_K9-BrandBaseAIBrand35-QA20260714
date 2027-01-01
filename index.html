@@ -678,8 +678,34 @@
                     try {
                         const match = text.match(/\{[\s\S]*\}/);
                         if (match) {
-                            let jsonStr = match[0].replace(/[\n\r\t]+/g, ' ');
-                            return JSON.parse(jsonStr);
+                            // 保留字串內的換行符號為 \n，避免 Markdown 表格與段落結構遺失
+                            let inString = false;
+                            let escaped = false;
+                            let fixedStr = '';
+                            for (let i = 0; i < match[0].length; i++) {
+                                const ch = match[0][i];
+                                if (escaped) {
+                                    fixedStr += ch;
+                                    escaped = false;
+                                    continue;
+                                }
+                                if (ch === '\\') {
+                                    fixedStr += ch;
+                                    escaped = true;
+                                    continue;
+                                }
+                                if (ch === '"') {
+                                    inString = !inString;
+                                    fixedStr += ch;
+                                    continue;
+                                }
+                                if (inString && (ch === '\n' || ch === '\r')) {
+                                    if (ch === '\n') fixedStr += '\\n';
+                                    continue;
+                                }
+                                fixedStr += ch;
+                            }
+                            return JSON.parse(fixedStr);
                         }
                     } catch (e3) { console.error("JSON Error:", text); }
                 }
@@ -834,24 +860,73 @@ ${promptLang}。
 
         function downloadWordDoc(filename, contentBody) {
             const date = new Date().toISOString().split('T')[0];
-            const dateLabel = currentLang === 'zh' ? '匯出日期' : 'Export Date';
+            const dateLabel = currentLang === 'zh' ? '文件產出日期' : 'Export Date';
             let content = `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <html xmlns:v="urn:schemas-microsoft-com:vml"
+                      xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word"
+                      xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
+                      xmlns="http://www.w3.org/TR/REC-html40">
                 <head>
                     <meta charset='utf-8'>
-                    <title>BrandBase Document</title>
+                    <title>BrandBase Strategic Document</title>
+                    <!--[if gte mso 9]>
+                    <xml>
+                        <w:WordDocument>
+                            <w:View>Print</w:View>
+                            <w:Zoom>100</w:Zoom>
+                            <w:DoNotOptimizeForBrowser/>
+                        </w:WordDocument>
+                    </xml>
+                    <![endif]-->
                     <style>
-                        body { font-family: 'Microsoft JhengHei', 'Segoe UI', Arial, sans-serif; line-height: 1.8; color: #1e293b; padding: 20px; }
-                        h1 { color: #0f172a; border-bottom: 2px solid #3b82f6; padding-bottom: 12px; margin-bottom: 24px; font-size: 20pt;}
-                        h2 { color: #1d4ed8; margin-top: 30px; margin-bottom: 12px; font-size: 16pt;}
-                        h3 { color: #2563eb; margin-top: 20px; font-size: 13pt; background-color: #f1f5f9; padding: 8px;}
-                        p { margin-bottom: 16px; font-size: 11pt; color: #334155; }
-                        strong { color: #0f172a; }
+                        @page WordSection1 {
+                            size: 595.3pt 841.9pt;
+                            margin: 50.0pt 50.0pt 50.0pt 50.0pt;
+                            mso-header-margin: 32.0pt;
+                            mso-footer-margin: 32.0pt;
+                        }
+                        div.WordSection1 { page: WordSection1; }
+                        body {
+                            font-family: 'Microsoft JhengHei', 'PingFang TC', 'Calibri', Arial, sans-serif;
+                            line-height: 1.65;
+                            color: #1e293b;
+                            font-size: 10.5pt;
+                            margin: 0;
+                            padding: 0;
+                        }
+                        h1 { color: #0f172a; border-bottom: 2pt solid #1e3a8a; padding-bottom: 6pt; margin-top: 0; margin-bottom: 14pt; font-size: 18pt; font-weight: bold; }
+                        h2 { color: #0f172a; margin-top: 16pt; margin-bottom: 10pt; font-size: 14pt; font-weight: bold; }
+                        h3 { color: #1e3a8a; margin-top: 12pt; margin-bottom: 6pt; font-size: 11.5pt; font-weight: bold; background-color: #eff6ff; padding: 5pt 10pt; border-left: 4pt solid #1d4ed8; }
+                        p { margin-top: 0; margin-bottom: 8pt; font-size: 10.5pt; color: #1e293b; line-height: 1.65; }
+                        /* 不在全域覆寫 b/strong 顏色，避免深色背景儲存格內的粗體字變成黑字 */
+                        strong, b { font-weight: bold; }
+                        table.solid-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            border: 1pt solid #94a3b8;
+                            mso-border-alt: solid #94a3b8 .75pt;
+                            mso-yfti-tbllook: 1184;
+                            mso-table-lspace: 0pt;
+                            mso-table-rspace: 0pt;
+                        }
+                        table.solid-table th,
+                        table.solid-table td {
+                            font-family: 'Microsoft JhengHei', 'Calibri', Arial, sans-serif;
+                            border: 1pt solid #94a3b8;
+                            mso-border-alt: solid #94a3b8 .75pt;
+                            padding: 7pt 10pt;
+                            vertical-align: top;
+                        }
                     </style>
                 </head>
                 <body>
-                    <p style="text-align: right; color: #94a3b8; font-size: 9pt;"><em>${dateLabel}: ${date}</em></p>
-                    ${contentBody}
+                    <div class="WordSection1">
+                        <p style="text-align:right; color:#64748b; font-size:8.5pt; border-bottom:1pt solid #cbd5e1; padding-bottom:4pt; margin-top:0; margin-bottom:12pt;">
+                            <b style="color:#334155;">BRANDBASE AI DISCOVERY</b> ｜ <span>${dateLabel}: ${date}</span>
+                        </p>
+                        ${contentBody}
+                    </div>
                 </body></html>
             `;
             const blob = new Blob(['\ufeff', content], { type: 'application/msword' });
@@ -860,18 +935,497 @@ ${promptLang}。
             document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url);
         }
 
+        /* HTML 特殊字元跳脫並清理多餘空白字元 */
+        function escapeHtmlForWord(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/[\u00A0\u3000]+/g, ' ')
+                .replace(/[ \t]{2,}/g, ' ')
+                .trim()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        /* 專供淺色背景使用的單行重點粗體解析（杜絕巢狀粗體與深底黑字衝突） */
+        function applyInlineBoldFormatting(rawLine) {
+            if (!rawLine) return '';
+            let cleaned = String(rawLine)
+                .replace(/^[\s\u3000\u00A0]+|[\s\u3000\u00A0]+$/g, '')
+                .replace(/[ \t\u00A0]{2,}/g, ' ');
+            if (!cleaned) return '';
+
+            // 若句首為「重點詞彙：說明」且尚未加 **，先標記為 **重點詞彙：**
+            if (!cleaned.startsWith('**') && !cleaned.startsWith('【')) {
+                cleaned = cleaned.replace(/^([^：:*<]{2,20}[：:])(\s*)/, '**$1**$2');
+            }
+
+            let escaped = cleaned
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            // 1. 解析 Markdown **粗體** (使用高對比深石板黑粗體)
+            escaped = escaped.replace(/\*\*(.+?)\*\*/g, '<b style="color:#0f172a; font-weight:bold;">$1</b>');
+
+            // 2. 僅針對尚未在 <b> 標籤內的區段，強化【關鍵詞】與重要量化指標為深藍粗體
+            const segments = escaped.split(/(<b\b[^>]*>[\s\S]*?<\/b>)/g);
+            return segments.map(seg => {
+                if (seg.startsWith('<b')) return seg;
+                let s = seg.replace(/(【[^】]+】)/g, '<b style="color:#1e3a8a; font-weight:bold;">$1</b>');
+                s = s.replace(/(\d+(?:\.\d+)?%|\d+\s*(?:天|個月|週|萬|億|倍|Days|Months)\b|\b(?:ROI|KPI|LTV|ROAS)\b)/gi, '<b style="color:#1e3a8a; font-weight:bold;">$1</b>');
+                return s;
+            }).join('');
+        }
+
+        /* Word 區塊標準固定間距（解決 Word 忽略 table margin 的問題，且不產生多餘大空白） */
+        function wordSpacer(pt = 10) {
+            return `<p style="margin:0; padding:0; font-size:${pt}pt; line-height:${pt}pt;">&nbsp;</p>`;
+        }
+
+        /* 將純文字與 Markdown 轉換為無虛線表格、高對比實線框之專業 Word HTML */
+        function formatTextForWord(rawText) {
+            const notFilled = currentLang === 'zh' ? '尚未填寫內容，建議點擊「AI 智能彙整」自動生成完整策略分析。' : 'Not filled yet. Use AI Smart Integration to generate.';
+            if (!rawText || !String(rawText).trim()) {
+                return `<p style="color:#64748b; font-style:italic; margin:0 0 8pt 0;">${notFilled}</p>`;
+            }
+
+            const lines = String(rawText).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+            let htmlOut = '';
+            let tableBuffer = [];
+
+            const cellBorder = 'border:1pt solid #94a3b8; mso-border-alt:solid #94a3b8 .75pt;';
+
+            // 輸出暫存的 Markdown 表格為統一實線框 Word 表格
+            const flushMarkdownTable = () => {
+                if (tableBuffer.length === 0) return;
+                const dataRows = tableBuffer.filter(row => !/^\s*\|?[\s\-:|]+\|?\s*$/.test(row));
+                if (dataRows.length > 0) {
+                    const parsedRows = dataRows.map(rowStr => {
+                        const cleaned = rowStr.trim().replace(/^\|/, '').replace(/\|$/, '');
+                        return cleaned.split('|').map(c => c.replace(/^[\s\u3000]+|[\s\u3000]+$/g, ''));
+                    });
+                    const colCount = Math.max(...parsedRows.map(r => r.length));
+
+                    htmlOut += `${wordSpacer(6)}<table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${cellBorder}">`;
+                    parsedRows.forEach((cells, rIdx) => {
+                        const isHeader = rIdx === 0 && parsedRows.length > 1;
+                        const rowBg = isHeader ? '#1e3a8a' : (rIdx % 2 === 1 ? '#ffffff' : '#f8fafc');
+                        htmlOut += `<tr>`;
+                        for (let cIdx = 0; cIdx < colCount; cIdx++) {
+                            const rawCell = cells[cIdx] || '';
+                            if (isHeader) {
+                                const cleanHeader = escapeHtmlForWord(rawCell.replace(/\*\*/g, '')) || '—';
+                                htmlOut += `<th style="background-color:#1e3a8a; color:#ffffff; font-weight:bold; font-size:10pt; padding:7pt 10pt; text-align:left; ${cellBorder}"><span style="color:#ffffff; font-weight:bold;">${cleanHeader}</span></th>`;
+                            } else {
+                                const formattedCell = rawCell
+                                    ? (cIdx === 0 ? `<b style="color:#0f172a; font-weight:bold;">${applyInlineBoldFormatting(rawCell)}</b>` : applyInlineBoldFormatting(rawCell))
+                                    : `<span style="color:#94a3b8;">—</span>`;
+                                htmlOut += `<td style="background-color:${rowBg}; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${cellBorder}">${formattedCell}</td>`;
+                            }
+                        }
+                        htmlOut += `</tr>`;
+                    });
+                    htmlOut += `</table>${wordSpacer(8)}`;
+                }
+                tableBuffer = [];
+            };
+
+            lines.forEach(line => {
+                const trimmed = line.replace(/^[\s\u3000\u00A0]+|[\s\u3000\u00A0]+$/g, '');
+
+                // 偵測 Markdown 表格列
+                if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.split('|').length >= 3) {
+                    tableBuffer.push(trimmed);
+                    return;
+                } else if (tableBuffer.length > 0) {
+                    flushMarkdownTable();
+                }
+
+                // 忽略空白行與多餘分隔線
+                if (!trimmed || /^[-*_]{3,}$/.test(trimmed) || /^[-*•▪]\s*$/.test(trimmed)) return;
+
+                // 子標題 (###) 使用原生段落左邊框樣式，不使用無框 table 避免出現虛線
+                if (/^#{1,4}\s+/.test(trimmed)) {
+                    const headingText = escapeHtmlForWord(trimmed.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, ''));
+                    if (headingText) {
+                        htmlOut += `<p style="margin:12pt 0 6pt 0; padding:5pt 10pt; background-color:#eff6ff; border-left:4pt solid #1d4ed8; color:#1e3a8a; font-size:11pt; font-weight:bold;"><b style="color:#1e3a8a;">${headingText}</b></p>`;
+                    }
+                    return;
+                }
+
+                // 條列清單 (- / * / • / ▪) 使用縮排段落，徹底消除無框 table 的虛線與多餘空格
+                if (/^[-*•▪]\s+/.test(trimmed)) {
+                    const itemBody = trimmed.replace(/^[-*•▪]\s+/, '').trim();
+                    if (itemBody) {
+                        htmlOut += `<p style="margin:0 0 6pt 14pt; text-indent:-11pt; font-size:10pt; color:#1e293b; line-height:1.65;"><span style="color:#1d4ed8; font-weight:bold;">▪ </span>${applyInlineBoldFormatting(itemBody)}</p>`;
+                    }
+                    return;
+                }
+
+                // 編號清單 (1. / 2. / (1))
+                const numMatch = trimmed.match(/^(\d+[\.、]|\(\d+\))\s*(.+)$/);
+                if (numMatch) {
+                    htmlOut += `<p style="margin:0 0 6pt 18pt; text-indent:-18pt; font-size:10pt; color:#1e293b; line-height:1.65;"><b style="color:#1e3a8a;">${escapeHtmlForWord(numMatch[1])} </b>${applyInlineBoldFormatting(numMatch[2])}</p>`;
+                    return;
+                }
+
+                // 一般段落
+                htmlOut += `<p style="margin:0 0 8pt 0; font-size:10pt; color:#1e293b; line-height:1.7;">${applyInlineBoldFormatting(trimmed)}</p>`;
+            });
+
+            flushMarkdownTable();
+            return htmlOut;
+        }
+
+        /* 建立十大章節專屬策略視覺圖表（全實線框、標題整合同一表格、淺底深字高對比設計） */
+        function buildChapterVisualChart(chapterId) {
+            const t = currentState.taskData || {};
+            const getVal = (tid, key, fallbackZh, fallbackEn) => {
+                const v = t[tid] && t[tid][key] ? String(t[tid][key]).trim() : '';
+                if (v) return applyInlineBoldFormatting(v);
+                return `<span style="color:#475569;">${currentLang === 'zh' ? fallbackZh : fallbackEn}</span>`;
+            };
+
+            const brandName = escapeHtmlForWord(document.getElementById('base_brandName').value || '本品牌');
+            const industry = escapeHtmlForWord(document.getElementById('base_industry').value || '目標產業');
+            const coreProduct = escapeHtmlForWord(document.getElementById('base_product').value || '核心產品與服務');
+            const bdr = 'border:1pt solid #94a3b8; mso-border-alt:solid #94a3b8 .75pt;';
+
+            // 整合進同一張表格頂部的深藍圖表標題列（強制純白字色，無雙表格接縫問題）
+            const chartTitleRow = (colspan, titleZh, titleEn, subZh, subEn) => `
+                <tr>
+                    <td colspan="${colspan}" style="background-color:#0f172a; color:#ffffff; padding:7pt 10pt; ${bdr}">
+                        <span style="color:#93c5fd; font-weight:bold;">■ </span><span style="color:#ffffff; font-size:10pt; font-weight:bold;">${currentLang === 'zh' ? titleZh : titleEn}</span><span style="color:#cbd5e1; font-size:8.5pt;"> ｜ ${currentLang === 'zh' ? subZh : subEn}</span>
+                    </td>
+                </tr>`;
+
+            switch (chapterId) {
+                case 1: // 1. 品牌現況：2x2 品牌體質與轉型戰略診斷矩陣
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(2, '【圖表 1-1】品牌現況體質與轉型戰略診斷矩陣', '[Chart 1-1] Brand Status & Transformation Matrix', '彙整目標市場、核心能力與轉型目標', 'Market, Capabilities & Goals')}
+                            <tr>
+                                <td width="50%" style="background-color:#f8fafc; padding:8pt 10pt; ${bdr}">
+                                    <p style="margin:0 0 4pt 0; color:#1e3a8a; font-size:10pt; font-weight:bold;"><b style="color:#1e3a8a;">① 目標市場與核心需求</b></p>
+                                    <p style="margin:0; font-size:9.5pt; color:#1e293b; line-height:1.6;">${getVal(1, 'market', `聚焦於 <b style="color:#0f172a;">${industry}</b> 市場之升級與效率痛點需求`, 'Target market core demands')}</p>
+                                </td>
+                                <td width="50%" style="background-color:#ffffff; padding:8pt 10pt; ${bdr}">
+                                    <p style="margin:0 0 4pt 0; color:#1e3a8a; font-size:10pt; font-weight:bold;"><b style="color:#1e3a8a;">② 核心競爭能力與優勢</b></p>
+                                    <p style="margin:0; font-size:9.5pt; color:#1e293b; line-height:1.6;">${getVal(1, 'coreAbility', `以 <b style="color:#0f172a;">${coreProduct}</b> 為核心之差異化專業技術與服務力`, 'Core capabilities & strengths')}</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td width="50%" style="background-color:#ecfdf5; padding:8pt 10pt; ${bdr}">
+                                    <p style="margin:0 0 4pt 0; color:#065f46; font-size:10pt; font-weight:bold;"><b style="color:#065f46;">③ 量化與質化轉型目標</b></p>
+                                    <p style="margin:0; font-size:9.5pt; color:#1e293b; line-height:1.6;">${getVal(2, 'goal', '建立高辨識度品牌溢價能力與穩定獲客成長引擎', 'Quantitative & qualitative brand goals')}</p>
+                                </td>
+                                <td width="50%" style="background-color:#fef2f2; padding:8pt 10pt; ${bdr}">
+                                    <p style="margin:0 0 4pt 0; color:#991b1b; font-size:10pt; font-weight:bold;"><b style="color:#991b1b;">④ 市場共同敵人與突破口</b></p>
+                                    <p style="margin:0; font-size:9.5pt; color:#1e293b; line-height:1.6;">${getVal(2, 'enemy', '打破傳統市場低價同質化競爭與資訊不對稱痛點', 'Common market enemy & pain points')}</p>
+                                </td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 2: // 2. 品牌定位：三層品牌定位金字塔結構表（改用高對比淺底深字，徹底杜絕藍底黑字）
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(2, '【圖表 2-1】品牌定位金字塔三層結構表', '[Chart 2-1] Brand Positioning Pyramid Architecture', '由底層實力向上收斂至唯一品牌定位核心', 'From Foundation to Core Positioning')}
+                            <tr>
+                                <td width="28%" style="background-color:#dbeafe; color:#1e3a8a; font-weight:bold; font-size:9.5pt; padding:8pt 10pt; ${bdr}">
+                                    <b style="color:#1e3a8a;">▲ 頂層核心 (Apex)</b><br><span style="color:#1e40af; font-size:8.5pt;">品牌定位與願景宣言</span>
+                                </td>
+                                <td width="72%" style="background-color:#eff6ff; color:#0f172a; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">
+                                    <b style="color:#0f172a;">${getVal(6, 'positioning', `${brandName} 專屬高價值市場定位核心`, 'Core Brand Positioning')}</b>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td width="28%" style="background-color:#e0e7ff; color:#1e3a8a; font-weight:bold; font-size:9.5pt; padding:8pt 10pt; ${bdr}">
+                                    <b style="color:#1e3a8a;">◆ 中層支柱 (Pillars)</b><br><span style="color:#3730a3; font-size:8.5pt;">核心價值差異 × 品牌個性</span>
+                                </td>
+                                <td width="72%" style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">
+                                    ${getVal(6, 'coreValueDiff', '提供超越同業之實質效益與獨特擬人化品牌魅力', 'Differentiated Benefits & Brand Personality')}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td width="28%" style="background-color:#f1f5f9; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:8pt 10pt; ${bdr}">
+                                    <b style="color:#0f172a;">■ 底層基石 (Foundation)</b><br><span style="color:#475569; font-size:8.5pt;">核心產品服務 × 實力支撐</span>
+                                </td>
+                                <td width="72%" style="background-color:#f8fafc; color:#1e293b; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">
+                                    ${getVal(1, 'offer', `核心交付：<b style="color:#0f172a;">${coreProduct}</b> 與全方位解決方案`, 'Core Solutions & Reasons to Believe')}
+                                </td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 3: // 3. 目標客群：Persona 深度人物畫像卡
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(2, '【圖表 3-1】核心目標客群 Persona 人物畫像卡', '[Chart 3-1] Target Audience Persona Profile Card', '精準描繪高價值受眾輪廓、期待與決策痛點', 'Demographics, Expectations & Frustrations')}
+                            <tr>
+                                <td width="28%" style="background-color:#dbeafe; color:#1e3a8a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#1e3a8a;">代表人物代號 (Persona)</b></td>
+                                <td width="72%" style="background-color:#eff6ff; color:#0f172a; font-weight:bold; font-size:10.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">${getVal(4, 'name', '高成長潛力核心決策者 / 理想顧客代表', 'Core Decision Maker Persona')}</b></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">基本人口統計資料</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(4, 'basicInfo', '年齡、職位、收入區間與決策角色輪廓', 'Age, Title, Demographics')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">人物簡歷與行為特色</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(4, 'resume', '重視品質、效率與長期信任關係之生活/工作型態', 'Lifestyle & Behavioral Traits')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">偏好參考品牌標竿</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(4, 'likes', '偏好具專業質感、高信賴度與創新形象之領導品牌', 'Preferred Benchmark Brands')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#ecfdf5; color:#065f46; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#065f46;">對本品牌核心期待 (Gains)</b></td>
+                                <td style="background-color:#f0fdf4; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(4, 'expectation', '獲得明確成效、降低試錯成本並提升整體價值感', 'Core Goals & Desired Gains')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#fef2f2; color:#991b1b; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#991b1b;">急需解決痛點挫折 (Pains)</b></td>
+                                <td style="background-color:#fff1f2; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(4, 'painPoint', '過往方案缺乏系統性落地指導或難以衡量實質回報', 'Key Pain Points & Frustrations')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 4: // 4. 競爭品牌與市場差異：競爭差異化對照表
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(3, '【圖表 4-1】市場競爭格局與差異化優勢對照表', '[Chart 4-1] Competitive Landscape & Differentiation Matrix', '傳統市場競品 vs. 本品牌差異化護城河', 'Market Status Quo vs. Brand Moat')}
+                            <tr>
+                                <th width="22%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">策略比較維度</span></th>
+                                <th width="36%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">市場既有痛點 / 傳統競品盲區</span></th>
+                                <th width="42%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">${brandName} 差異化勝出優勢</span></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">核心價值主張</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(2, 'enemy', '陷入價格競爭、功能訴求單一且缺乏品牌溫度', 'Price-driven competition & generic features')}</td>
+                                <td style="background-color:#ecfdf5; color:#0f172a; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(6, 'coreValueDiff', '聚焦客戶長遠成功與高附加價值解決方案', 'High value-added differentiated solution')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">品牌個性與體驗</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">溝通制式化、購後缺乏持續互動與品牌記憶點</td>
+                                <td style="background-color:#ecfdf5; color:#0f172a; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(6, 'personalityDiff', '鮮明品牌人格特質與全接觸點一致性的信賴體驗', 'Distinctive brand persona & seamless touchpoints')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">學習標竿典範</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">被動跟隨市場趨勢，缺乏清晰品牌信仰與長線佈局</td>
+                                <td style="background-color:#eff6ff; color:#0f172a; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">對標典範：${getVal(2, 'roleModel', '汲取頂尖標竿品牌精神並轉化為在地創新模式', 'Benchmarking global role models')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 5: // 5. 品牌價值主張：單一實線整合表呈現一句話核心價值與五大人格
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(5, '【圖表 5-1】品牌核心價值主張與五大人格特質圖譜', '[Chart 5-1] Core Value Proposition & 5 Brand Personalities', '支撐品牌高溢價能力之價值核心', 'Core Value & Personality Pillars')}
+                            <tr>
+                                <td colspan="5" align="center" style="background-color:#eff6ff; padding:10pt 12pt; ${bdr}">
+                                    <p style="margin:0 0 4pt 0; font-size:8.5pt; color:#1d4ed8; font-weight:bold;"><b style="color:#1d4ed8;">【一句話核心價值主張 ONE-SENTENCE VALUE PROPOSITION】</b></p>
+                                    <p style="margin:0; font-size:11.5pt; color:#0f172a; font-weight:bold;"><b style="color:#0f172a;">「${getVal(3, 'coreValue', `為顧客創造無可取代的 ${coreProduct} 核心價值`, 'Delivering irreplaceable core brand value')}」</b></p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th width="20%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">個性特質 01</span></th>
+                                <th width="20%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">個性特質 02</span></th>
+                                <th width="20%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">個性特質 03</span></th>
+                                <th width="20%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">個性特質 04</span></th>
+                                <th width="20%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">個性特質 05</span></th>
+                            </tr>
+                            <tr>
+                                <td align="center" style="background-color:#ffffff; color:#0f172a; font-size:9pt; padding:8pt 6pt; line-height:1.5; ${bdr}">${getVal(5, 'personality1', '<b style="color:#0f172a;">專業可靠</b>', '<b style="color:#0f172a;">Professional</b>')}</td>
+                                <td align="center" style="background-color:#f8fafc; color:#0f172a; font-size:9pt; padding:8pt 6pt; line-height:1.5; ${bdr}">${getVal(5, 'personality2', '<b style="color:#0f172a;">創新前瞻</b>', '<b style="color:#0f172a;">Innovative</b>')}</td>
+                                <td align="center" style="background-color:#ffffff; color:#0f172a; font-size:9pt; padding:8pt 6pt; line-height:1.5; ${bdr}">${getVal(5, 'personality3', '<b style="color:#0f172a;">溫暖共感</b>', '<b style="color:#0f172a;">Empathetic</b>')}</td>
+                                <td align="center" style="background-color:#f8fafc; color:#0f172a; font-size:9pt; padding:8pt 6pt; line-height:1.5; ${bdr}">${getVal(5, 'personality4', '<b style="color:#0f172a;">務實高效</b>', '<b style="color:#0f172a;">Pragmatic</b>')}</td>
+                                <td align="center" style="background-color:#ffffff; color:#0f172a; font-size:9pt; padding:8pt 6pt; line-height:1.5; ${bdr}">${getVal(5, 'personality5', '<b style="color:#0f172a;">值得信賴</b>', '<b style="color:#0f172a;">Trustworthy</b>')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 6: // 6. 品牌故事：三幕劇敘事架構表
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(3, '【圖表 6-1】品牌故事敘事弧線與自媒體內容藍圖', '[Chart 6-1] Brand Story Arc & Content Blueprint', '連結過去初衷、現在實力與未來願景', 'Origin, Present Identity & Future Vision')}
+                            <tr>
+                                <th width="33%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第一幕：品牌初衷與理念</span></th>
+                                <th width="33%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第二幕：現在我是誰 (實力定位)</span></th>
+                                <th width="34%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第三幕：未來願景與故事傳播</span></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">${getVal(2, 'philosophy', '源於解決產業痛點與成就客戶價值的初心信念', 'Founding philosophy & mission')}</td>
+                                <td style="background-color:#f8fafc; color:#1e293b; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">${getVal(6, 'intro', `${brandName} 專注於提供高品質核心方案之領導夥伴`, 'Current brand identity & strength')}</td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:8pt 10pt; line-height:1.6; ${bdr}">${getVal(6, 'vision', '持續引領產業創新升級，成為客戶首選標竿品牌', 'Future brand vision')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 7: // 7. 行銷訊息與傳播策略：移除巢狀空白 td，改用高對比進度條與全實線框表
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(3, '【圖表 7-1】品牌生命樹六階行銷漏斗視覺圖', '[Chart 7-1] Brand Life Tree 6-Stage Marketing Funnel', '從曝光獲客到留存回流之全鏈路轉換規劃', 'Full-Funnel Conversion & Retention')}
+                            <tr>
+                                <th width="20%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">漏斗階段</span></th>
+                                <th width="28%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">漏斗動能指標</span></th>
+                                <th width="52%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">關鍵傳播與轉換行動方案</span></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">1. 曝光 (Exposure)</b></td>
+                                <td style="background-color:#eff6ff; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#1d4ed8; font-weight:bold;">■■■■■■</span> <b style="color:#0f172a;">100% 廣度觸及</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'exposure', '透過搜尋引擎、社群短影音與精準內容擴大品牌第一眼能見度', 'Search, social media & PR reach')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">2. 發現 (Discovery)</b></td>
+                                <td style="background-color:#eff6ff; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#2563eb; font-weight:bold;">■■■■■</span><span style="color:#cbd5e1;">□</span> <b style="color:#0f172a;">84% 痛點共鳴</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'discovery', '提供具啟發性之專業觀點與真實案例，引發目標受眾主動探索', 'Educational content & case discovery')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">3. 考慮 (Consider)</b></td>
+                                <td style="background-color:#eff6ff; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#2563eb; font-weight:bold;">■■■■</span><span style="color:#cbd5e1;">□□</span> <b style="color:#0f172a;">68% 信任評估</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'consideration', '展示客戶見證、專業白皮書與差異化優勢對照，建立決策信心', 'Testimonials & authority proof')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">4. 轉換 (Convert)</b></td>
+                                <td style="background-color:#ecfdf5; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#059669; font-weight:bold;">■■■</span><span style="color:#cbd5e1;">□□□</span> <b style="color:#065f46;">54% 成交行動</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'conversion', '設計低門檻體驗方案、限時行動誘因與順暢諮詢購買流程', 'Low-friction trial & clear CTA')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">5. 留存 (Retain)</b></td>
+                                <td style="background-color:#ecfdf5; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#059669; font-weight:bold;">■■■■■</span><span style="color:#cbd5e1;">□</span> <b style="color:#065f46;">76% 深度經營</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'retention', '建立會員專屬關懷機制、定期回訪與增值內容服務', 'CRM onboarding & VIP care')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">6. 回流 (Return)</b></td>
+                                <td style="background-color:#eef2ff; font-size:9pt; padding:7pt 10pt; ${bdr}"><span style="color:#4f46e5; font-weight:bold;">■■■■■■</span> <b style="color:#3730a3;">90% 複購推薦</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(7, 'return', '啟動口碑推薦獎勵計畫與鐵粉社群裂變，放大顧客終身價值 (LTV)', 'Referral program & advocacy loop')}</td>
+                            </tr>
+                        </table>
+                        ${wordSpacer(6)}
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            <tr>
+                                <th width="33%" style="background-color:#f1f5f9; color:#0f172a; font-size:9.5pt; padding:6pt 10pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">購前接觸點 (Pre-Purchase)</b></th>
+                                <th width="34%" style="background-color:#f1f5f9; color:#0f172a; font-size:9.5pt; padding:6pt 10pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">購中接觸點 (In-Purchase)</b></th>
+                                <th width="33%" style="background-color:#f1f5f9; color:#0f172a; font-size:9.5pt; padding:6pt 10pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">購後接觸點 (Post-Purchase)</b></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(9, 'prePurchase', '官網、社群口碑、搜尋內容佈局', 'Website, SEO & Social')}</td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(9, 'inPurchase', '專業顧問諮詢、標準化體驗與成交儀式感', 'Consultation & Checkout UX')}</td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">${getVal(9, 'postPurchase', '售後追蹤關懷、專屬社群與轉介紹機制', 'Follow-up & VIP Community')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 8: // 8. 視覺方向：品牌五感體驗設計規格表
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(2, '【圖表 8-1】品牌識別與五感溢價體驗設計矩陣', '[Chart 8-1] Brand Identity & 5-Sense Experience Matrix', '打造高毛利與高記憶度之全方位感官識別', 'Multi-Sensory Brand Premium Matrix')}
+                            <tr>
+                                <td width="24%" style="background-color:#dbeafe; color:#1e3a8a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#1e3a8a;">核心品牌識別 (CIS)</b></td>
+                                <td width="76%" style="background-color:#eff6ff; color:#0f172a; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}"><b style="color:#0f172a;">${getVal(6, 'identity', '建立一致性的主色調、標準字體、標誌語彙與專業視覺調性', 'Consistent Visual Identity System')}</b></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">1. 視覺體驗 (Visual)</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(11, 'visual', '高質感品牌色彩系統、資訊圖表化呈現與空間/介面美學設計', 'Color palette, UI/packaging aesthetics')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">2. 聽覺體驗 (Hearing)</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(11, 'hearing', '一致的品牌溝通語調、影音開場音效與親切專業的接待話術', 'Brand voice tone & sonic cues')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">3. 嗅覺體驗 (Smell)</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(11, 'smell', '實體場域、禮盒包裝或活動現場之專屬清新舒壓香氛記憶', 'Signature空间/包裝香氛體驗')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">4. 味覺體驗 (Taste)</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(11, 'taste', '款待客戶之特色迎賓茶點或聯名伴手禮，深化溫暖品牌印象', 'Hospitality refreshments & taste memory')}</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">5. 觸覺體驗 (Touch)</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:7pt 10pt; line-height:1.6; ${bdr}">${getVal(11, 'touch', '名片紙材、包裝手感、實體媒材或數位互動回饋之細膩質感', 'Tactile material quality & UX feedback')}</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 9: // 9. AI 工具應用建議：AI 賦能增效架構表
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(3, '【圖表 9-1】品牌營運 AI 工具賦能應用配置表', '[Chart 9-1] AI Marketing & Brand Operations Stack', '降本增效並放大內容產製與獲客精準度', 'AI Workflow Automation & Content Scaling')}
+                            <tr>
+                                <th width="24%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">應用場景模組</span></th>
+                                <th width="42%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">AI 導入工作流重點</span></th>
+                                <th width="34%" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">預期管理與行銷效益</span></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">策略與文案產製</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">建立專屬品牌語氣知識庫，自動化產出社群貼文、SEO 文章與銷售腳本</td>
+                                <td style="background-color:#ecfdf5; color:#0f172a; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}"><b style="color:#065f46;">內容產出效率提升 300%</b>，確保全渠道品牌語調一致</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">視覺與影音創作</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">運用生成式視覺與短影音剪輯工具，快速製作多版本廣告素材測試</td>
+                                <td style="background-color:#ecfdf5; color:#0f172a; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}"><b style="color:#065f46;">縮短 50% 素材製作週期</b>，強化視覺吸睛度與點擊率</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">智慧客服與 CRM</b></td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}">部署 24/7 AI 初步諮詢導購與顧客標籤分群，精準推播個人化關懷訊息</td>
+                                <td style="background-color:#ecfdf5; color:#0f172a; font-size:9pt; padding:7pt 10pt; line-height:1.55; ${bdr}"><b style="color:#065f46;">回應時間縮短至秒級</b>，大幅提升潛客留資與轉換率</td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                case 10: // 10. 90 天品牌升級行動計畫：高對比淺色塊甘特圖（杜絕藍底黑字與空白空洞格）
+                    return `
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            ${chartTitleRow(4, '【圖表 10-1】90 天品牌升級推進甘特圖 (Gantt Roadmap)', '[Chart 10-1] 90-Day Brand Upgrade Gantt Roadmap', '分三階段落實品牌定錨、內容擴散與轉換放大', 'Phased Execution Timeline (W1 - W12)')}
+                            <tr>
+                                <th width="34%" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:7pt 10pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">階段核心任務項目</span></th>
+                                <th width="22%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:7pt 6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第一個月 (Day 1-30)<br>基礎定錨期</span></th>
+                                <th width="22%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:7pt 6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第二個月 (Day 31-60)<br>內容擴散期</span></th>
+                                <th width="22%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9pt; padding:7pt 6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">第三個月 (Day 61-90)<br>轉換放大期</span></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-size:9pt; font-weight:bold; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">Phase 1：品牌定位、視覺與官網觸點優化</b></td>
+                                <td align="center" style="background-color:#dbeafe; color:#1e3a8a; font-size:8.5pt; font-weight:bold; padding:7pt 6pt; ${bdr}"><b style="color:#1e3a8a;">■■■■ 主力執行 (100%)</b></td>
+                                <td align="center" style="background-color:#eff6ff; color:#1e40af; font-size:8.5pt; padding:7pt 6pt; ${bdr}"><span style="color:#1e40af;">■■□□ 持續微調</span></td>
+                                <td align="center" style="background-color:#ffffff; color:#94a3b8; font-size:9pt; padding:7pt 6pt; ${bdr}">—</td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-size:9pt; font-weight:bold; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">Phase 2：自媒體內容矩陣與精準流量啟動</b></td>
+                                <td align="center" style="background-color:#fffbeb; color:#92400e; font-size:8.5pt; padding:7pt 6pt; ${bdr}"><span style="color:#92400e;">■■□□ 題庫籌備</span></td>
+                                <td align="center" style="background-color:#d1fae5; color:#065f46; font-size:8.5pt; font-weight:bold; padding:7pt 6pt; ${bdr}"><b style="color:#065f46;">■■■■ 主力推進 (100%)</b></td>
+                                <td align="center" style="background-color:#ecfdf5; color:#047857; font-size:8.5pt; padding:7pt 6pt; ${bdr}"><span style="color:#047857;">■■■□ 常態運營</span></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#f8fafc; color:#0f172a; font-size:9pt; font-weight:bold; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">Phase 3：漏斗轉換優化、口碑裂變與 ROI 檢核</b></td>
+                                <td align="center" style="background-color:#ffffff; color:#94a3b8; font-size:9pt; padding:7pt 6pt; ${bdr}">—</td>
+                                <td align="center" style="background-color:#fffbeb; color:#92400e; font-size:8.5pt; padding:7pt 6pt; ${bdr}"><span style="color:#92400e;">■■□□ 數據追蹤</span></td>
+                                <td align="center" style="background-color:#e0e7ff; color:#3730a3; font-size:8.5pt; font-weight:bold; padding:7pt 6pt; ${bdr}"><b style="color:#3730a3;">■■■■ 放大成效 (100%)</b></td>
+                            </tr>
+                        </table>
+                        ${wordSpacer(6)}
+                        <table class="solid-table" width="100%" cellpadding="7" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                            <tr>
+                                <th width="25%" style="background-color:#f1f5f9; color:#0f172a; font-size:9pt; padding:6pt 8pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">核心行銷目標</b></th>
+                                <th width="25%" style="background-color:#f1f5f9; color:#0f172a; font-size:9pt; padding:6pt 8pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">執行團隊配置</b></th>
+                                <th width="25%" style="background-color:#f1f5f9; color:#0f172a; font-size:9pt; padding:6pt 8pt; text-align:left; ${bdr}"><b style="color:#1e3a8a;">預算資源規劃</b></th>
+                                <th width="25%" style="background-color:#ecfdf5; color:#065f46; font-size:9pt; padding:6pt 8pt; text-align:left; ${bdr}"><b style="color:#065f46;">預期效益 (ROI)</b></th>
+                            </tr>
+                            <tr>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 8pt; line-height:1.55; ${bdr}">${getVal(12, 'goal', '提升品牌知名度與精準商機轉換率', 'Boost awareness & qualified leads')}</td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 8pt; line-height:1.55; ${bdr}">${getVal(12, 'team', '內部核心小組協同外部專業顧問資源', 'In-house team & external advisors')}</td>
+                                <td style="background-color:#ffffff; color:#1e293b; font-size:9pt; padding:7pt 8pt; line-height:1.55; ${bdr}">${getVal(12, 'budget', '依階段成效動態配置內容與推廣預算', 'Phased marketing budget allocation')}</td>
+                                <td style="background-color:#f0fdf4; color:#0f172a; font-size:9pt; padding:7pt 8pt; line-height:1.55; ${bdr}"><b style="color:#0f172a;">${getVal(12, 'roi', '建立長期品牌資產並達成實質業績成長目標', 'Measurable revenue & brand equity ROI')}</b></td>
+                            </tr>
+                        </table>${wordSpacer(8)}`;
+
+                default:
+                    return '';
+            }
+        }
+
         function exportCurrentTask() {
             const taskId = currentState.currentTaskId;
             const task = taskDefinitions.find(t => t.id === taskId);
             const brandName = document.getElementById('base_brandName').value || 'BrandBase';
             const date = new Date().toISOString().split('T')[0];
-            const notFilled = currentLang === 'zh' ? '尚未填寫' : 'Not filled';
-            const titlePrefix = currentLang === 'zh' ? '任務' : 'Task';
+            const titlePrefix = currentLang === 'zh' ? '任務診斷報告' : 'Task Report';
             
-            let contentBody = `<h1>${brandName} - ${titlePrefix}: ${task.name[currentLang]}</h1>`;
+            let contentBody = `<h1>${escapeHtmlForWord(brandName)} - ${titlePrefix}：${escapeHtmlForWord(task.name[currentLang])}</h1>`;
             task.fields.forEach(field => {
-                const val = document.getElementById(`field_${field.key}`).value || notFilled;
-                contentBody += `<h3>▪ ${field.label[currentLang]}</h3><p>${val.replace(/\n/g, '<br>')}</p>`;
+                const val = document.getElementById(`field_${field.key}`).value || '';
+                contentBody += `<h3>▪ ${escapeHtmlForWord(field.label[currentLang])}</h3>${formatTextForWord(val)}`;
             });
             downloadWordDoc(`BrandBase_Task_${taskId}_${brandName}_${date}.doc`, contentBody);
         }
@@ -882,23 +1436,161 @@ ${promptLang}。
             const brandName = document.getElementById('base_brandName').value || 'BrandBase';
             const date = new Date().toISOString().split('T')[0];
             const title1 = currentLang === 'zh' ? 'SMEbig 司馬大顧問深度追問' : 'SMEbig Consultant Deep Probing';
+            const replyText = document.getElementById('aiReplyContent').innerText || '';
             
-            let contentBody = `<h1>${brandName} - ${title1}</h1><h2>對應任務: ${task.name[currentLang]}</h2>
-            <div style="background-color: #f8fafc; padding: 20px; border-left: 5px solid #3b82f6; border-radius: 4px;">${document.getElementById('aiReplyContent').innerHTML}</div>`;
+            let contentBody = `<h1>${escapeHtmlForWord(brandName)} - ${title1}</h1><h2>對應任務：${escapeHtmlForWord(task.name[currentLang])}</h2>
+            <div style="background-color:#f8fafc; padding:12pt 14pt; border:1pt solid #cbd5e1; border-left:4.5pt solid #2563eb;">${formatTextForWord(replyText)}</div>`;
             downloadWordDoc(`BrandBase_AI_Reply_${taskId}_${brandName}_${date}.doc`, contentBody);
         }
 
         function exportManual() {
             const brandName = document.getElementById('base_brandName').value || 'BrandBase';
+            const brandUrl = document.getElementById('base_brandUrl').value || '—';
+            const industry = document.getElementById('base_industry').value || '—';
+            const product = document.getElementById('base_product').value || '—';
             const date = new Date().toISOString().split('T')[0];
-            const title = currentLang === 'zh' ? '品牌建構指南' : 'Brand Building Guide';
-            const notFilled = currentLang === 'zh' ? '尚未填寫' : 'Not filled';
+            const isZh = currentLang === 'zh';
+            const bdr = 'border:1pt solid #94a3b8; mso-border-alt:solid #94a3b8 .75pt;';
 
-            let contentBody = `<h1>${brandName} ${title}</h1>`;
-            manualChapters.forEach(chapter => {
-                const text = currentState.manualData[chapter.id] || notFilled;
-                contentBody += `<h2>${chapter.title[currentLang]}</h2><p>${text.replace(/\n/g, '<br>')}</p>`;
+            const docMainTitle = isZh ? '品牌建構戰略指南' : 'Strategic Brand Building Guide';
+            const docSubTitle = isZh
+                ? 'BrandBase AI Discovery｜全方位品牌定位、視覺體驗與 90 天落地行動藍圖'
+                : 'BrandBase AI Discovery | Comprehensive Positioning, Experience & 90-Day Action Blueprint';
+
+            const chartMappingNames = {
+                1: isZh ? '圖表 1-1：品牌現況體質與轉型戰略診斷矩陣' : 'Chart 1-1: Brand Status Diagnostic Matrix',
+                2: isZh ? '圖表 2-1：品牌定位金字塔三層結構表' : 'Chart 2-1: Brand Positioning Pyramid',
+                3: isZh ? '圖表 3-1：核心目標客群 Persona 人物畫像卡' : 'Chart 3-1: Target Persona Profile Card',
+                4: isZh ? '圖表 4-1：市場競爭格局與差異化優勢對照表' : 'Chart 4-1: Competitive Differentiation Matrix',
+                5: isZh ? '圖表 5-1：品牌核心價值主張與五大人格特質圖譜' : 'Chart 5-1: Value Proposition & Personalities',
+                6: isZh ? '圖表 6-1：品牌故事敘事弧線與自媒體內容藍圖' : 'Chart 6-1: Brand Story Arc Blueprint',
+                7: isZh ? '圖表 7-1：品牌生命樹六階行銷漏斗視覺圖' : 'Chart 7-1: 6-Stage Marketing Funnel Chart',
+                8: isZh ? '圖表 8-1：品牌識別與五感溢價體驗設計矩陣' : 'Chart 8-1: 5-Sense Experience Matrix',
+                9: isZh ? '圖表 9-1：品牌營運 AI 工具賦能應用配置表' : 'Chart 9-1: AI Operations Application Matrix',
+                10: isZh ? '圖表 10-1：90 天品牌升級推進甘特圖與效益表' : 'Chart 10-1: 90-Day Gantt Roadmap & ROI'
+            };
+
+            // 1. 專業顧問報告書封面頁（修正左右內距貼邊、區塊沾黏與實線框一致性）
+            let contentBody = `
+                <table width="100%" cellpadding="20" cellspacing="0" style="width:100%; border-collapse:collapse; border:1.5pt solid #0f172a; mso-border-alt:solid #0f172a 1.5pt; mso-padding-alt:20pt 22pt 20pt 22pt;">
+                    <tr>
+                        <td style="background-color:#0f172a; padding:20pt 22pt; border:1.5pt solid #0f172a; border-bottom:5pt solid #2563eb;">
+                            <p style="margin:0 0 8pt 0; color:#93c5fd; font-size:9.5pt; font-weight:bold; letter-spacing:1.2pt;"><span style="color:#93c5fd; font-weight:bold;">STRATEGIC BRAND MANUAL &amp; EXECUTIVE BLUEPRINT</span></p>
+                            <p style="margin:0 0 6pt 0; color:#ffffff; font-size:24pt; font-weight:bold; line-height:1.25;"><span style="color:#ffffff; font-weight:bold;">${escapeHtmlForWord(brandName)}</span></p>
+                            <p style="margin:0 0 10pt 0; color:#bfdbfe; font-size:16pt; font-weight:bold; line-height:1.3;"><span style="color:#bfdbfe; font-weight:bold;">${docMainTitle}</span></p>
+                            <p style="margin:0; color:#e2e8f0; font-size:10pt; line-height:1.4;"><span style="color:#e2e8f0;">${docSubTitle}</span></p>
+                        </td>
+                    </tr>
+                </table>
+
+                ${wordSpacer(12)}
+
+                <!-- 品牌基本檔案摘要表（全儲存格統一 1pt 實線邊框） -->
+                <table class="solid-table" width="100%" cellpadding="9" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                    <tr>
+                        <th colspan="2" style="background-color:#1e3a8a; color:#ffffff; font-size:10.5pt; padding:8pt 12pt; text-align:left; ${bdr}"><span style="color:#ffffff; font-weight:bold;">▪ ${isZh ? '品牌專案基本檔案摘要 (Executive Profile)' : 'Brand Executive Profile'}</span></th>
+                    </tr>
+                    <tr>
+                        <td width="26%" style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '品牌名稱' : 'Brand Name'}</b></td>
+                        <td width="74%" style="background-color:#ffffff; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${escapeHtmlForWord(brandName)}</b></td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '所屬產業領域' : 'Industry'}</b></td>
+                        <td style="background-color:#ffffff; color:#1e293b; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#1e293b;">${escapeHtmlForWord(industry)}</b></td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '核心產品與服務' : 'Core Offerings'}</b></td>
+                        <td style="background-color:#ffffff; color:#1e293b; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#1e293b;">${escapeHtmlForWord(product)}</b></td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '官方網站' : 'Official Website'}</b></td>
+                        <td style="background-color:#ffffff; color:#1d4ed8; font-size:10pt; padding:8pt 12pt; ${bdr}">${escapeHtmlForWord(brandUrl)}</td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '方法論與系統架構' : 'Methodology'}</b></td>
+                        <td style="background-color:#ffffff; color:#1e293b; font-size:9.5pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">智策慧品牌顧問方法論</b> × <b style="color:#0f172a;">SMEbig AI 智創品牌健檢系統</b></td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#f8fafc; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${isZh ? '報告產出日期' : 'Report Date'}</b></td>
+                        <td style="background-color:#ffffff; color:#0f172a; font-weight:bold; font-size:10pt; padding:8pt 12pt; ${bdr}"><b style="color:#0f172a;">${date}</b></td>
+                    </tr>
+                </table>
+
+                ${wordSpacer(12)}
+
+                <!-- 顧問閱讀導引提示框（消除句首多餘縮排空格、加上明確實線外框與高對比深色內文） -->
+                <table width="100%" cellpadding="12" cellspacing="0" style="width:100%; border-collapse:collapse; border:1pt solid #93c5fd; mso-border-alt:solid #93c5fd .75pt;">
+                    <tr>
+                        <td style="background-color:#eff6ff; padding:11pt 14pt; border:1pt solid #93c5fd; border-left:4.5pt solid #1d4ed8;">
+                            <p style="margin:0 0 5pt 0; font-size:10.5pt; color:#1e3a8a; font-weight:bold;"><b style="color:#1e3a8a;">▪ ${isZh ? '顧問執行摘要說明 (Executive Summary)' : 'Executive Summary'}</b></p>
+                            <p style="margin:0; font-size:9.5pt; color:#1e293b; line-height:1.7;">本指南整合 <b style="color:#0f172a;">${escapeHtmlForWord(brandName)}</b> 於「智創品牌 12 問」診斷工作坊之核心策略結晶，涵蓋<b style="color:#0f172a;">品牌定位、目標客群人物誌、競爭差異化矩陣、五感體驗規範、全漏斗接觸點規劃</b>及 <b style="color:#0f172a;">90 天落地行動甘特圖</b>。文中標示之<b style="color:#0f172a;">粗體字</b>為決策關鍵重點，各章節均附有結構化策略圖表，可直接作為內部共識對齊與行銷執行準則。</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <br clear="all" style="page-break-before:always;" />
+
+                <!-- 2. 章節架構與策略圖表總目錄 -->
+                <h2 style="color:#0f172a; border-bottom:2pt solid #1e3a8a; padding-bottom:6pt; margin-top:0; margin-bottom:10pt;">
+                    <b style="color:#0f172a;">${isZh ? '目錄與策略圖表索引 (Table of Contents &amp; Charts Index)' : 'Table of Contents &amp; Strategic Charts Index'}</b>
+                </h2>
+                <table class="solid-table" width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                    <tr>
+                        <th width="12%" align="center" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 8pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">章次</span></th>
+                        <th width="38%" align="left" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">核心戰略章節名稱</span></th>
+                        <th width="50%" align="left" style="background-color:#1e3a8a; color:#ffffff; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">搭配策略視覺圖表與規劃框架</span></th>
+                    </tr>
+                    ${manualChapters.map(ch => `
+                        <tr>
+                            <td align="center" style="background-color:${ch.id % 2 === 1 ? '#ffffff' : '#f8fafc'}; color:#1d4ed8; font-weight:bold; font-size:9.5pt; padding:7pt 8pt; ${bdr}"><b style="color:#1d4ed8;">CH ${String(ch.id).padStart(2, '0')}</b></td>
+                            <td style="background-color:${ch.id % 2 === 1 ? '#ffffff' : '#f8fafc'}; color:#0f172a; font-weight:bold; font-size:9.5pt; padding:7pt 10pt; ${bdr}"><b style="color:#0f172a;">${escapeHtmlForWord(ch.title[currentLang])}</b></td>
+                            <td style="background-color:${ch.id % 2 === 1 ? '#ffffff' : '#f8fafc'}; color:#334155; font-size:9pt; padding:7pt 10pt; ${bdr}">${chartMappingNames[ch.id] || '—'}</td>
+                        </tr>
+                    `).join('')}
+                </table>
+
+                <br clear="all" style="page-break-before:always;" />
+            `;
+
+            // 3. 十大章節正文（自然流暢排佈，不再強制硬分頁產生大片空白頁）
+            manualChapters.forEach((chapter, idx) => {
+                const rawChapterText = currentState.manualData[chapter.id] || '';
+                const chNum = String(chapter.id).padStart(2, '0');
+
+                if (idx > 0) {
+                    contentBody += wordSpacer(14);
+                }
+
+                // 章節標題橫幅（明確實線邊框 + 深藍底純白字徽章）
+                contentBody += `
+                    <table width="100%" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                        <tr>
+                            <td width="64" align="center" valign="middle" style="background-color:#1e3a8a; color:#ffffff; font-weight:bold; font-size:11pt; padding:8pt 6pt; ${bdr}"><span style="color:#ffffff; font-weight:bold;">CH ${chNum}</span></td>
+                            <td valign="middle" style="background-color:#f1f5f9; padding:8pt 12pt; ${bdr}">
+                                <p style="margin:0 0 2pt 0; font-size:13pt; color:#0f172a; font-weight:bold;"><b style="color:#0f172a;">${escapeHtmlForWord(chapter.title[currentLang])}</b></p>
+                                <p style="margin:0; font-size:8.5pt; color:#475569;">${escapeHtmlForWord(brandName)} ｜ ${chartMappingNames[chapter.id] || ''}</p>
+                            </td>
+                        </tr>
+                    </table>
+                    ${wordSpacer(6)}
+                    ${buildChapterVisualChart(chapter.id)}
+                    ${formatTextForWord(rawChapterText)}
+                `;
             });
+
+            // 文件頁尾簽署欄（實線框收尾）
+            contentBody += `
+                ${wordSpacer(16)}
+                <table width="100%" cellpadding="10" cellspacing="0" style="width:100%; border-collapse:collapse; ${bdr}">
+                    <tr>
+                        <td align="center" style="background-color:#f8fafc; font-size:9pt; color:#475569; padding:10pt; ${bdr}">
+                            <b style="color:#0f172a;">${escapeHtmlForWord(brandName)} 《${docMainTitle}》</b><br>
+                            <span>品牌輔導方法論：<b style="color:#0f172a;">智策慧品牌顧問有限公司</b> ｜ AI 系統規劃與平台設計：<b style="color:#0f172a;">TONY STUDIO (楊文澤顧問)</b></span>
+                        </td>
+                    </tr>
+                </table>
+            `;
+
             downloadWordDoc(`BrandBase_Guide_${brandName}_${date}.doc`, contentBody);
         }
 
@@ -965,10 +1657,14 @@ ${promptLang}。
 
 【撰寫品牌建構指南的極度重要指令】：
 1. 高度保真（最重要）：客戶在【素材庫】中填寫的內容（包含品牌理念、定位、Persona、FABE、五感體驗等）都是已經過深度優化的最終精華。你必須「完整保留並引用」這些具體的細節與數據，絕對不能擅自摘要、縮短或略過！請原汁原味重組並放入對應章節！
-2. 結構化重組：請將這 12 個任務的豐富素材，精準且流暢地分類編排進指南的 10 大章節中。若某個任務的內容極度豐富，請完整照搬並排版。
-3. 主動加值：【4. 競爭品牌與市場差異】與【9. AI 工具應用建議】若素材不足，請你根據其產業特性，主動推論並撰寫具深度的專業建議。
+2. 專業排版與重點粗體（必備）：每個章節都必須使用清晰的顧問報告排版：
+   - 使用「### 子標題」劃分段落層次。
+   - 所有關鍵結論、核心策略詞彙、差異化賣點與量化指標，都必須使用 **粗體字**（例如：**核心關鍵重點**）標示出來！
+   - 條列重點請採用「- **重點標題**：具體執行說明」格式。
+3. 結構化策略表格呈現：請在適合的章節中（特別是第 4 章競爭分析、第 7 章行銷傳播渠道配置、第 9 章 AI 工具矩陣、第 10 章 90 天里程碑檢核表）加入標準 Markdown 表格（例如：| 評估維度 | 策略重點 | 預期效益 |），讓匯出 Word 時能呈現完整的顧問級表格。
+4. 主動加值：【4. 競爭品牌與市場差異】與【9. AI 工具應用建議】若素材不足，請你根據其產業特性，主動推論並撰寫具深度的專業建議與對照表格。
 ${promptLang}。
-【嚴格格式限制】：只能回傳純 JSON 格式字串。絕對禁止在 JSON 中直接換行（請用 \\n）！格式如下：
+【嚴格格式限制】：只能回傳純 JSON 格式字串。所有換行請使用 \\n 表示！格式如下：
 {
   "1": "...", "2": "...", "3": "...", "4": "...", "5": "...",
   "6": "...", "7": "...", "8": "...", "9": "...", "10": "..."
