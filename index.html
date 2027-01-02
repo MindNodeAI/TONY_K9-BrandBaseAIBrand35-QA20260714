@@ -192,7 +192,7 @@
                             <button onclick="askConsultant()" id="btnQuestion" class="flex-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 px-4 py-3 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center justify-center active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed">
                                 <i class="fas fa-user-tie mr-2 text-blue-600"></i> <span data-i18n="btnQuestion">💡 產生 SMEbig 顧問深度追問</span>
                             </button>
-                            <button onclick="exportCurrentTask()" class="sm:w-auto w-full bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 px-4 py-3 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center justify-center active:scale-95" title="匯出本區任務內容 (Word)">
+                            <button onclick="exportCurrentTask()" class="sm:w-auto w-full bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 px-4 py-3 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center justify-center active:scale-95" title="匯出本區任務內容">
                                 <i class="fas fa-file-word text-blue-700"></i>
                             </button>
                         </div>
@@ -238,7 +238,7 @@
                                     <button onclick="openManualModal()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-95 flex items-center" title="展開全頁報告預覽">
                                         <i class="fas fa-expand-alt mr-1.5 text-indigo-600"></i> <span id="btnPreviewModalText">全頁預覽</span>
                                     </button>
-                                    <button onclick="exportManual()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow-md transition-all active:scale-95 flex items-center">
+                                    <button onclick="exportManual()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow-md transition-all active:scale-95 flex items-center" title="匯出 Word 報告書">
                                         <i class="fas fa-file-word mr-1.5 text-blue-300"></i> <span data-i18n="btnExportManual">匯出 Word</span>
                                     </button>
                                 </div>
@@ -284,7 +284,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2.5 flex-shrink-0">
-                    <button onclick="exportManual()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow transition-all flex items-center">
+                    <button onclick="exportManual()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow transition-all flex items-center" title="匯出 Word 報告書">
                         <i class="fas fa-file-word mr-1.5"></i> <span>匯出 Word</span>
                     </button>
                     <button onclick="closeManualModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white w-8 h-8 rounded-lg flex items-center justify-center border border-slate-700 transition-colors" title="關閉預覽">
@@ -434,7 +434,7 @@
                 btnQuestion: "Generate SMEbig Probing Questions",
                 btnExportTask: "Export Task",
                 aiPanelTitle: "SMEbig Consultant Dialog & Status",
-                btnExportReply: "Export Questions",
+                btnExportReply: "Export",
                 manualTitle: "Brand Building Guide",
                 manualDesc: "The final crystallization of AI transformation",
                 btnExportManual: "Export Word",
@@ -1861,12 +1861,8 @@ ${allTasksSummary}
                             <td style="${bdr}background-color:#ffffff;color:#1e293b;padding:7pt 8pt;font-size:9pt;">優化成交轉換率、會員留存回流與季度 ROI 總檢核</td>
                         </tr>
                         <tr>
-                            <td style="${bdr}background-color:#fffbeb;color:#92400e;padding:7pt 8pt;font-size:9.5pt;font-weight:bold;"><b>預算資源與執行團隊</b></td>
-                            <td colspan="4" style="${bdr}background-color:#fffbeb;color:#1e293b;padding:7pt 8pt;font-size:9.5pt;line-height:1.55;"><b>團隊配置：</b>${getWVal(12, 'team', '核心決策層 × 行銷內容組 × AI 外部顧問協作')} ｜ <b>預算規劃：</b>${getWVal(12, 'budget', '依階段里程碑彈性配置高投報推廣預算')}</td>
-                        </tr>
-                        <tr>
-                            <td style="${bdr}background-color:#ecfdf5;color:#065f46;padding:7pt 8pt;font-size:9.5pt;font-weight:bold;"><b>90 天預期效益 (Expected ROI)</b></td>
-                            <td colspan="4" style="${bdr}background-color:#ecfdf5;color:#0f172a;padding:7pt 8pt;font-size:9.5pt;line-height:1.55;"><b>${getWVal(12, 'roi', '建立高辨識度品牌資產，顯著提升精準詢問度、客單價與成交轉換率')}</b></td>
+                            <td style="${bdr}background-color:#ecfdf5;color:#065f46;padding:7pt 8pt;font-size:9.5pt;font-weight:bold;"><b>預期效益與預算配置 (ROI)</b></td>
+                            <td colspan="4" style="${bdr}background-color:#f0fdf4;color:#0f172a;padding:7pt 8pt;font-size:9.5pt;line-height:1.55;">${getWVal(12, 'roi', '建立可持續增值的品牌資產，提升轉換率與顧客終身價值')}（預算規劃：${getWVal(12, 'budget', '依階段里程碑彈性配置')}）</td>
                         </tr>
                     </table>`;
 
@@ -1875,10 +1871,18 @@ ${allTasksSummary}
             }
         }
 
-        /* 通用 Word (.doc) 封裝下載器 */
+        /* 通用 Word 報告書封裝下載器（標準 application/msword 格式） */
         function downloadWordDocument(filename, innerBodyHtml, docTitle) {
+            const baseName = String(filename || 'BrandBase_Report')
+                .replace(/\.(docx|doc)$/i, '')
+                .replace(/[\\/:*?"<>|]+/g, '_')
+                .replace(/\s+/g, '_')
+                .replace(/^_+|_+$/g, '') || 'BrandBase_Report';
+            const cleanFilename = `${baseName}.doc`;
+
             const fullHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta charset="utf-8">
 <title>${escapeWordHtml(docTitle)}</title>
 <!--[if gte mso 9]>
@@ -1921,14 +1925,19 @@ ${innerBodyHtml}
 </html>`;
 
             const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword;charset=utf-8' });
+            if (window.navigator && typeof window.navigator.msSaveOrOpenBlob === 'function') {
+                window.navigator.msSaveOrOpenBlob(blob, cleanFilename);
+                return;
+            }
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
+            link.style.display = 'none';
             link.href = url;
-            link.download = filename;
+            link.download = cleanFilename;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
         /* 匯出單一任務內容 (Word) */
